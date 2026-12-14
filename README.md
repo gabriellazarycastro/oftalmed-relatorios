@@ -42,6 +42,16 @@ Esqueceu a senha do admin? No servidor: `python3 -m app.usuarios redefinir admin
 Para gerar os dados de novo: `python3 -m app.seed --recriar`.
 Também pela linha de comando: `python3 -m app.usuarios criar|redefinir|desativar|listar`. Antes de usar com dados reais, desative os usuários de demonstração.
 
+## App no celular (iPhone e Android)
+
+O painel é um **app instalável (PWA)**, sem loja e sem Mac: o mesmo endereço do painel vira um ícone na tela de início, que abre em tela cheia.
+
+- **iPhone/iPad:** abrir o endereço no Safari → botão Compartilhar → **Adicionar à Tela de Início**. O próprio painel mostra esse passo a passo no link "Instalar o app".
+- **Android e computador (Chrome/Edge):** botão "Instalar app" no topo do painel.
+- **Requisito:** o endereço precisa ser **HTTPS com certificado válido**. No iPhone, sem isso o app não abre em tela cheia. Opções para o servidor da clínica: um domínio (ex.: `relatorios.oftalmed.com.br`) com Caddy e Let's Encrypt, ou VPN com HTTPS (ex.: Tailscale, que emite o certificado sozinho). Ver `docs/ARQUITETURA.md`, etapa 6.
+- **Dados no aparelho:** o app guarda só as telas e os ícones, para abrir rápido. As respostas com dados (`/api/`) **nunca** ficam no aparelho; sem conexão, aparece o aviso "Sem conexão com o servidor da clínica".
+- **App nativo (App Store/Play Store):** dá para empacotar este mesmo app com Capacitor no futuro. No iOS isso exige Mac com Xcode e conta Apple Developer (US$ 99/ano). Para uso interno da clínica, o PWA atende sem esse custo.
+
 ## Testes
 
 ```bash

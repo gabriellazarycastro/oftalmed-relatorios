@@ -137,7 +137,7 @@ Cada etapa entrega algo usável. A ordem prioriza **aliviar a Bruna**.
 | **3 — Uso diário pela Bruna** | Recebimentos manuais substituem a planilha. Fechamento de repasse mensal em 1 clique (CSV/Excel por médico). Conciliação Clinic × maquininha marcada no sistema. | Etapa 2 | 2 semanas |
 | **4 — Adquirentes** | Importar extratos de Cielo, Stone, Itaú (arquivo EDI/CSV exportado do portal, ou API das adquirentes) e conciliar automaticamente com o Clinic. Pix pelo extrato do banco, se a diretoria liberar. | Autorização + credenciais das adquirentes | 2–3 semanas |
 | **5 — Lentes e LIO** | Equipe de lentes e de cirurgias lançando no sistema. Se houver sistema de estoque, integração por API. Alerta de estoque baixo e de LIO atrasada. | Etapa 2 | 2 semanas |
-| **6 — Acesso externo e app** | VPN ou hospedagem com 2FA. PWA instalável no celular dos fundadores. Resumo diário por e-mail/WhatsApp (só números agregados). | Decisão da diretoria | 1–2 semanas |
+| **6 — Acesso externo e app** | VPN ou hospedagem com 2FA, com HTTPS válido. O app instalável (PWA) já está pronto no código: falta só o endereço HTTPS para instalar no iPhone dos fundadores. Resumo diário por e-mail/WhatsApp (só números agregados). | Decisão da diretoria | 1–2 semanas |
 | **7 — Evoluções** | Perfil de médico (vê só o próprio repasse), metas e comparação com o ano anterior, glosas por convênio, previsão de caixa. | — | contínuo |
 
 ## 8. Tecnologia da versão 0.1

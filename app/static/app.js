@@ -56,8 +56,14 @@ async function api(caminho, opcoes = {}) {
   if (window.OFTALMED_TRANSPORTE) {
     ({ status, dados } = await window.OFTALMED_TRANSPORTE(metodo, caminho, corpo));
   } else {
-    const r = await fetch(caminho, { method: metodo, body: corpo, credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-Oftalmed": "1" } });
+    let r;
+    try {
+      r = await fetch(caminho, { method: metodo, body: corpo, credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Oftalmed": "1" } });
+    } catch {
+      const e = new Error("Sem conexão com o servidor da clínica. Verifique a internet ou a VPN e tente de novo.");
+      e.semConexao = true; throw e;
+    }
     status = r.status; dados = await r.json().catch(() => ({}));
   }
   if (status === 401 && !opcoes.semRedirecionar) { mostrarLogin(); throw new Error(dados.erro || "Sessão expirada"); }
@@ -308,7 +314,7 @@ async function renderGeral() {
       ["A conciliar", fmt.brl0(k.a_conciliar), "recebimentos sem conferência"],
     ]),
     el("div", { class: "grade-2" },
-      cartao("Faturamento bruto por semana", "Por categoria. Passe o mouse para ver os valores.",
+      cartao("Faturamento bruto por semana", "Por categoria. Toque ou passe o mouse sobre a barra para ver os valores.",
         colunasEmpilhadas(Object.values(semanas), SERIES_CAT, { rotuloGrupo: (g) => fmt.data(g.inicio).slice(0, 5) })),
       cartao("Faturamento bruto por convênio", null,
         barrasH(d.por_convenio, { rotulo: (l) => l.nome, valor: (l) => l.bruto, f: fmt.brl0,
@@ -710,7 +716,8 @@ function mostrarLogin() {
 }
 
 async function iniciar() {
-  try { estado.eu = await api("/api/eu", { semRedirecionar: true }); } catch { return mostrarLogin(); }
+  try { estado.eu = await api("/api/eu", { semRedirecionar: true }); }
+  catch (e) { mostrarLogin(); if (e.semConexao) $("#login-erro").textContent = e.message; return; }
   if (estado.eu.trocar_senha) return mostrarTrocaSenha(true);
   $("#login").classList.add("oculto"); $("#app").classList.remove("oculto");
   $("#usuario-nome").textContent = estado.eu.nome; $("#usuario-perfil").textContent = estado.eu.perfil_nome;
@@ -736,4 +743,41 @@ $("#f-inicio").addEventListener("change", (e) => { estado.inicio = e.target.valu
 $("#f-fim").addEventListener("change", (e) => { estado.fim = e.target.value; document.querySelectorAll("#atalhos-periodo button").forEach((b) => b.classList.remove("ativo")); carregarAba(); });
 $("#f-medico").addEventListener("change", (e) => { estado.medico = e.target.value; carregarAba(); });
 $("#f-convenio").addEventListener("change", (e) => { estado.convenio = e.target.value; carregarAba(); });
+// ---------------- app instalável (PWA) ----------------
+const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const instalado = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let pedidoInstalacao = null;
+const botoesInstalar = () => document.querySelectorAll(".botao-instalar");
+function mostrarBotoesInstalar(sim) { botoesInstalar().forEach((b) => b.classList.toggle("oculto", !sim)); }
+
+function instrucoesIOS() {
+  const passo = (n, ...t) => el("li", {}, el("strong", { text: n + ". " }), ...t);
+  const naoSafari = /crios|fxios|edgios/i.test(navigator.userAgent);
+  dialogo("Instalar no iPhone", el("div", {},
+    naoSafari ? el("p", { class: "nota", text: "Se o menu Compartilhar não mostrar a opção, abra este endereço no Safari." }) : null,
+    el("ol", { class: "passos" },
+      passo(1, "Toque no botão Compartilhar (quadrado com seta para cima), na barra do navegador."),
+      passo(2, "Role a lista e toque em “Adicionar à Tela de Início”."),
+      passo(3, "Confirme o nome “Oftalmed” e toque em “Adicionar”.")),
+    el("p", { class: "nota", text: "O app abre em tela cheia, como um aplicativo. Os dados continuam no servidor da clínica: nada de financeiro fica guardado no aparelho." })),
+    [["Entendi", true, "primario"]]);
+}
+
+botoesInstalar().forEach((b) => b.addEventListener("click", async () => {
+  if (pedidoInstalacao) {
+    pedidoInstalacao.prompt();
+    const { outcome } = await pedidoInstalacao.userChoice;
+    if (outcome === "accepted") mostrarBotoesInstalar(false);
+    pedidoInstalacao = null;
+  } else if (ehIOS) instrucoesIOS();
+}));
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); pedidoInstalacao = e; mostrarBotoesInstalar(true); });
+window.addEventListener("appinstalled", () => mostrarBotoesInstalar(false));
+if (ehIOS && !instalado()) mostrarBotoesInstalar(true);
+if (instalado()) document.documentElement.classList.add("app-instalado");
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});  // em janelas que não permitem, segue sem
+}
+
 (window.OFTALMED_PRONTO || Promise.resolve()).then(iniciar);

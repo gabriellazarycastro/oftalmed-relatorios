@@ -2,11 +2,19 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Oftalmed · Relatórios</title>
-<link rel="stylesheet" href="/estilo.css">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="estilo.css">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0e3d7e">
+<link rel="icon" type="image/png" sizes="32x32" href="icones/favicon-32.png">
+<!-- iPhone / iPad: app na tela de início -->
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Oftalmed">
+<meta name="format-detection" content="telephone=no">
 </head>
 <body>
 <div id="login" class="login oculto">
@@ -18,6 +26,7 @@
     <button type="submit" class="primario">Entrar</button>
     <p id="login-erro" class="erro" role="alert"></p>
     <p class="nota">Acesso registrado. Uso restrito à equipe autorizada.</p>
+    <button type="button" class="link botao-instalar oculto">Instalar o app neste aparelho</button>
     <div id="info-teste"></div>
   </form>
 </div>
@@ -41,7 +50,7 @@
     <div class="marca">Oftalmed <span>Relatórios</span></div>
     <div class="aviso-exemplo" id="aviso-exemplo">DADOS DE EXEMPLO (fictícios)</div>
     <div class="usuario"><span id="usuario-nome"></span> · <span id="usuario-perfil"></span>
-      <button id="trocar-senha" class="link">Trocar senha</button> <button id="sair" class="link">Sair</button></div>
+      <button class="link botao-instalar oculto">Instalar app</button> <button id="trocar-senha" class="link">Trocar senha</button> <button id="sair" class="link">Sair</button></div>
   </header>
 
   <nav id="abas" class="abas" role="tablist"></nav>
@@ -63,6 +72,6 @@
   <main id="conteudo" class="conteudo" aria-live="polite"></main>
 </div>
 <div id="dica" class="dica" role="tooltip"></div>
-<script src="/app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

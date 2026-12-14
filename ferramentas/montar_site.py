@@ -113,8 +113,6 @@ def montar():
     SAIDA.mkdir()
 
     html = (ESTATICOS / "index.html").read_text(encoding="utf-8")
-    html = html.replace('href="/estilo.css"', 'href="estilo.css"')
-    html = html.replace('<link rel="manifest" href="/manifest.webmanifest">\n', "")
     html = html.replace("<title>Oftalmed · Relatórios</title>",
                         "<title>Oftalmed · Relatórios (teste)</title>\n"
                         '<meta name="claude:search" content="Site de teste de um painel de relatórios administrativos '
@@ -125,14 +123,16 @@ def montar():
                         '<span id="carregando-texto">Carregando…</span><div class="barra"><i></i></div>'
                         '<p class="nota">Site de teste com dados fictícios. O sistema roda inteiro no seu navegador.</p>'
                         "</div></div>\n", 1)
-    html = html.replace('<script src="/app.js"></script>',
+    html = html.replace('<script src="app.js"></script>',
                         f'<script src="https://cdn.jsdelivr.net/pyodide/v{PYODIDE}/full/pyodide.js"></script>\n'
                         '<script src="demo.js"></script>\n<script src="app.js"></script>')
     (SAIDA / "index.html").write_text(html, encoding="utf-8")
 
     css = (ESTATICOS / "estilo.css").read_text(encoding="utf-8") + CARREGANDO_CSS
     (SAIDA / "estilo.css").write_text(css, encoding="utf-8")
-    shutil.copy(ESTATICOS / "app.js", SAIDA / "app.js")
+    for nome in ("app.js", "sw.js", "manifest.webmanifest"):
+        shutil.copy(ESTATICOS / nome, SAIDA / nome)
+    shutil.copytree(ESTATICOS / "icones", SAIDA / "icones")
     (SAIDA / "demo.js").write_text(DEMO_JS, encoding="utf-8")
 
     arquivos = {}

@@ -23,7 +23,7 @@ COOKIE = "oftalmed_sessao"
 COOKIE_SEGURO = os.environ.get("OFTALMED_COOKIE_SEGURO") == "1"
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json",
-         ".webmanifest": "application/manifest+json"}
+         ".webmanifest": "application/manifest+json", ".png": "image/png"}
 # Recusa textos livres que pareçam CPF ou telefone (dado pessoal não deve entrar aqui)
 PADRAO_PESSOAL = re.compile(r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\(?\d{2}\)?\s?9?\d{4}-?\d{4}")
 
