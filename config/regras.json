@@ -1,0 +1,42 @@
+{
+  "_aviso": "VALORES DE EXEMPLO. Validar com a Bruna (repasse) e com o contador (impostos) antes de usar em produção. Cada regra tem vigência: para mudar um percentual, acrescente uma nova entrada com nova data, não apague a antiga.",
+
+  "repasse_padrao": [
+    {"vigente_desde": "2020-01-01", "pct_medico": 0.50, "base": "bruto"}
+  ],
+
+  "repasse_por_medico": {
+    "M03": [{"vigente_desde": "2020-01-01", "pct_medico": 0.70, "base": "bruto", "obs": "médico com divisão 70/30"}]
+  },
+
+  "repasse_por_categoria": {
+    "exame": [
+      {"vigente_desde": "2020-01-01", "pct_medico_por_local": {"consultorio": 0.50, "diagnostico": 0.30, "externo": 0.00},
+       "obs": "EXEMPLO: confirmar quanto o médico recebe por exame do setor de diagnóstico e se há repasse em exame externo"}
+    ],
+    "cirurgia": [
+      {"vigente_desde": "2020-01-01", "pct_equipe_medica": 0.50, "pct_por_auxiliar": 0.10,
+       "obs": "Parte médica = 50% do bruto. Cada auxiliar recebe 10% do bruto; o principal fica com o restante da parte médica. Se o principal for médico com regra própria (ex.: 70/30), vale a regra dele para a parte médica."}
+    ]
+  },
+
+  "lentes_contato": {
+    "obs": "Honorário médico de adaptação é cobrado à parte da lente. A lente é receita de produto da clínica.",
+    "pct_honorario_para_medico": 0.50
+  },
+
+  "impostos": {
+    "_obs": "Alíquota efetiva sobre o bruto por tipo de receita. EXEMPLO aproximado (Lucro Presumido com ISS de Maringá). Confirmar regime e alíquotas com o contador.",
+    "servico_medico": {"ISS": 0.03, "PIS": 0.0065, "COFINS": 0.03, "IRPJ": 0.048, "CSLL": 0.0288},
+    "venda_produto": {"ICMS": 0.0, "PIS": 0.0065, "COFINS": 0.03, "IRPJ": 0.012, "CSLL": 0.0108}
+  },
+
+  "taxas_maquininha": {
+    "_obs": "Taxas de exemplo por adquirente e modalidade. Substituir pelas taxas contratadas.",
+    "Cielo": {"debito": 0.0099, "credito": 0.0249, "parcelado": 0.0329},
+    "Itaú":  {"debito": 0.0109, "credito": 0.0259, "parcelado": 0.0339},
+    "Stone": {"debito": 0.0089, "credito": 0.0229, "parcelado": 0.0309},
+    "Pix":   {"avista": 0.0},
+    "Dinheiro": {"avista": 0.0}
+  }
+}

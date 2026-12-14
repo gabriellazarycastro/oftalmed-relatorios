@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oftalmed · Relatórios</title>
+<link rel="stylesheet" href="/estilo.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0e3d7e">
+</head>
+<body>
+<div id="login" class="login oculto">
+  <form id="form-login" class="cartao login-cartao" autocomplete="on">
+    <h1>Oftalmed</h1>
+    <p class="sub">Relatórios administrativos</p>
+    <label>Usuário <input name="usuario" autocomplete="username" required></label>
+    <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="primario">Entrar</button>
+    <p id="login-erro" class="erro" role="alert"></p>
+    <p class="nota">Acesso registrado. Uso restrito à equipe autorizada.</p>
+  </form>
+</div>
+
+<div id="app" class="oculto">
+  <header class="topo">
+    <div class="marca">Oftalmed <span>Relatórios</span></div>
+    <div class="aviso-exemplo" id="aviso-exemplo">DADOS DE EXEMPLO (fictícios)</div>
+    <div class="usuario"><span id="usuario-nome"></span> · <span id="usuario-perfil"></span>
+      <button id="sair" class="link">Sair</button></div>
+  </header>
+
+  <nav id="abas" class="abas" role="tablist"></nav>
+
+  <section id="filtros" class="filtros">
+    <div class="grupo-botoes" id="atalhos-periodo">
+      <button data-p="mes">Este mês</button>
+      <button data-p="mes_ant">Mês passado</button>
+      <button data-p="90">Últimos 90 dias</button>
+      <button data-p="ano">Ano</button>
+    </div>
+    <label>De <input type="date" id="f-inicio"></label>
+    <label>Até <input type="date" id="f-fim"></label>
+    <label class="f-medico">Médico <select id="f-medico"><option value="">Todos</option></select></label>
+    <label class="f-convenio">Convênio <select id="f-convenio"><option value="">Todos</option></select></label>
+    <span class="sinc" id="sinc"></span>
+  </section>
+
+  <main id="conteudo" class="conteudo" aria-live="polite"></main>
+</div>
+<div id="dica" class="dica" role="tooltip"></div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "Oftalmed Relatórios",
+  "short_name": "Oftalmed",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0e3d7e",
+  "lang": "pt-BR"
+}
