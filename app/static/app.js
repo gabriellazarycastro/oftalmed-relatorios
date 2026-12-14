@@ -47,18 +47,41 @@ function sv(tag, attrs = {}, texto) {
   return e;
 }
 
+// Transporte: HTTP normal no servidor da clínica; no site de teste, window.OFTALMED_TRANSPORTE
+// entrega a requisição ao mesmo código Python rodando no navegador.
 async function api(caminho, opcoes = {}) {
-  const r = await fetch(caminho, {
-    method: opcoes.metodo || "GET",
-    headers: { "Content-Type": "application/json", "X-Oftalmed": "1" },
-    body: opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined,
-    credentials: "same-origin",
-  });
-  const dados = await r.json().catch(() => ({}));
-  if (r.status === 401 && !opcoes.semRedirecionar) { mostrarLogin(); throw new Error(dados.erro || "Sessão expirada"); }
-  if (!r.ok) throw new Error(dados.erro || `Erro ${r.status}`);
+  const metodo = opcoes.metodo || "GET";
+  const corpo = opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined;
+  let status, dados;
+  if (window.OFTALMED_TRANSPORTE) {
+    ({ status, dados } = await window.OFTALMED_TRANSPORTE(metodo, caminho, corpo));
+  } else {
+    const r = await fetch(caminho, { method: metodo, body: corpo, credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Oftalmed": "1" } });
+    status = r.status; dados = await r.json().catch(() => ({}));
+  }
+  if (status === 401 && !opcoes.semRedirecionar) { mostrarLogin(); throw new Error(dados.erro || "Sessão expirada"); }
+  if (status >= 400) throw new Error(dados.erro || `Erro ${status}`);
   return dados;
 }
+
+// Caixa de diálogo própria (confirm() e downloads são bloqueados em algumas janelas, como no site de teste)
+function dialogo(titulo, conteudo, botoes) {
+  return new Promise((resolver) => {
+    const fundo = el("div", { class: "dialogo-fundo" });
+    const fechar = (v) => { fundo.remove(); document.removeEventListener("keydown", tecla); resolver(v); };
+    const tecla = (e) => { if (e.key === "Escape") fechar(false); };
+    document.addEventListener("keydown", tecla);
+    const caixa = el("div", { class: "dialogo cartao", role: "dialog", "aria-modal": "true", "aria-label": titulo },
+      el("h2", { text: titulo }), conteudo,
+      el("div", { class: "dialogo-botoes" }, botoes.map(([t, v, cls]) => el("button", { class: cls || "acao", onclick: () => fechar(v) }, t))));
+    fundo.append(caixa);
+    fundo.addEventListener("click", (e) => { if (e.target === fundo) fechar(false); });
+    document.body.append(fundo);
+    caixa.querySelector("button.primario")?.focus();
+  });
+}
+const confirmar = (msg) => dialogo("Confirmar", el("p", { text: msg }), [["Cancelar", false], ["Confirmar", true, "primario"]]);
 
 // ---------------- dica (tooltip) ----------------
 const dica = $("#dica");
@@ -76,9 +99,18 @@ function exportarCSV(nome, cols, linhas) {
   const esc = (v) => { const s = v == null ? "" : String(v); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const valor = (c, l) => typeof l[c.k] === "number" ? String(l[c.k]).replace(".", ",") : (c.csv ? c.csv(l) : l[c.k]);
   const csv = [cols.map((c) => esc(c.t)).join(";"), ...linhas.map((l) => cols.map((c) => esc(valor(c, l))).join(";"))].join("\n");
-  const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })),
-    download: `oftalmed_${nome}_${estado.inicio}_${estado.fim}.csv` });
-  a.click();
+  if (window.OFTALMED_DEMO) {  // no site de teste o navegador bloqueia downloads: mostra o CSV para copiar
+    const area = el("textarea", { class: "csv", readonly: true, rows: 12 }); area.value = csv;
+    const aviso = el("p", { class: "nota", text: "Copie e cole no Excel ou Google Planilhas (separador ponto e vírgula)." });
+    const copiar = el("button", { class: "primario", onclick: async () => {
+      try { await navigator.clipboard.writeText(csv); aviso.textContent = "Copiado."; }
+      catch { area.select(); aviso.textContent = "Selecionei o texto: use Ctrl+C."; } } }, "Copiar");
+    dialogo(`CSV: ${nome}`, el("div", {}, area, aviso, copiar), [["Fechar", false]]);
+  } else {
+    const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })),
+      download: `oftalmed_${nome}_${estado.inicio}_${estado.fim}.csv` });
+    a.click();
+  }
   api("/api/auditar-exportacao", { metodo: "POST", corpo: { relatorio: estado.aba, tabela: nome } }).catch(() => {});
 }
 
@@ -627,16 +659,16 @@ async function renderUsuarios() {
     { k: "login", t: "Login" }, { k: "nome", t: "Nome" },
     { k: "perfil", t: "Perfil", csv: (u) => u.perfil, render: (u) => {
       const sel = el("select", { "aria-label": "Perfil de " + u.login, disabled: u.login === estado.eu.login || !u.ativo,
-        onchange: () => { if (confirm(`Mudar o perfil de ${u.login}? A sessão atual dessa pessoa será encerrada.`)) acao(u.login, "perfil", { perfil: sel.value }); else sel.value = u.perfil; } },
+        onchange: async () => { if (await confirmar(`Mudar o perfil de ${u.login}? A sessão atual dessa pessoa será encerrada.`)) acao(u.login, "perfil", { perfil: sel.value }); else sel.value = u.perfil; } },
         d.perfis.map((p) => el("option", { value: p.id, selected: p.id === u.perfil }, p.nome)));
       return sel; } },
     { k: "ativo", t: "Situação", render: situacao, csv: (u) => u.ativo ? "ativo" : "inativo" },
     { k: "ultimo_acesso", t: "Último acesso", f: (v) => v ? fmt.data(v) + " " + v.slice(11, 16) : "nunca" },
     { k: "_a", t: "Ações", semCsv: true, render: (u) => el("span", {},
-      el("button", { class: "acao", onclick: () => confirm(`Gerar nova senha temporária para ${u.login}?`) && acao(u.login, "redefinir_senha") }, "Redefinir senha"), " ",
+      el("button", { class: "acao", onclick: async () => (await confirmar(`Gerar nova senha temporária para ${u.login}?`)) && acao(u.login, "redefinir_senha") }, "Redefinir senha"), " ",
       u.bloqueado ? el("button", { class: "acao", onclick: () => acao(u.login, "desbloquear") }, "Desbloquear") : "", " ",
       u.login === estado.eu.login ? "" : u.ativo
-        ? el("button", { class: "acao", onclick: () => confirm(`Desativar ${u.login}? A pessoa perde o acesso na hora.`) && acao(u.login, "desativar") }, "Desativar")
+        ? el("button", { class: "acao", onclick: async () => (await confirmar(`Desativar ${u.login}? A pessoa perde o acesso na hora.`)) && acao(u.login, "desativar") }, "Desativar")
         : el("button", { class: "acao", onclick: () => acao(u.login, "reativar") }, "Reativar")) },
   ];
   return [
@@ -672,7 +704,10 @@ $("#trocar-senha").addEventListener("click", () => mostrarTrocaSenha(false));
 // ---------------- início ----------------
 let FILTROS = { medicos: [], convenios: [] };
 
-function mostrarLogin() { $("#app").classList.add("oculto"); $("#login").classList.remove("oculto"); }
+function mostrarLogin() {
+  $("#app").classList.add("oculto"); $("#troca-senha").classList.add("oculto"); $("#login").classList.remove("oculto");
+  if (window.OFTALMED_INFO_LOGIN) window.OFTALMED_INFO_LOGIN($("#info-teste"));
+}
 
 async function iniciar() {
   try { estado.eu = await api("/api/eu", { semRedirecionar: true }); } catch { return mostrarLogin(); }
@@ -701,4 +736,4 @@ $("#f-inicio").addEventListener("change", (e) => { estado.inicio = e.target.valu
 $("#f-fim").addEventListener("change", (e) => { estado.fim = e.target.value; document.querySelectorAll("#atalhos-periodo button").forEach((b) => b.classList.remove("ativo")); carregarAba(); });
 $("#f-medico").addEventListener("change", (e) => { estado.medico = e.target.value; carregarAba(); });
 $("#f-convenio").addEventListener("change", (e) => { estado.convenio = e.target.value; carregarAba(); });
-iniciar();
+(window.OFTALMED_PRONTO || Promise.resolve()).then(iniciar);

@@ -154,7 +154,8 @@ def conectar(caminho=None):
     con = sqlite3.connect(caminho, check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
-    con.execute("PRAGMA journal_mode = WAL")
+    if os.environ.get("OFTALMED_SEM_WAL") != "1":  # no navegador (Pyodide) não há WAL
+        con.execute("PRAGMA journal_mode = WAL")
     return con
 
 

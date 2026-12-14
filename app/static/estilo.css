@@ -13,7 +13,7 @@
   --raio: 10px;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     color-scheme: dark;
     --fundo: #111213; --superficie: #191919; --borda: #2c2e31;
     --texto: #efefef; --texto-2: #9c9c9c; --grade: #2a2a2a; --marca: #84b9f3;
@@ -21,6 +21,14 @@
     --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
     --bom: #0aac23; --alerta: #fbb315; --critico: #eb6263;
   }
+}
+:root[data-theme=dark] {
+    color-scheme: dark;
+    --fundo: #111213; --superficie: #191919; --borda: #2c2e31;
+    --texto: #efefef; --texto-2: #9c9c9c; --grade: #2a2a2a; --marca: #84b9f3;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --bom: #0aac23; --alerta: #fbb315; --critico: #eb6263;
 }
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -30,7 +38,8 @@ button { font: inherit; cursor: pointer; }
 input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--borda); border-radius: 6px;
   background: var(--superficie); color: var(--texto); }
 .primario { background: var(--marca); color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; }
-@media (prefers-color-scheme: dark) { .primario { color: #111; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .primario { color: #111; } }
+:root[data-theme=dark] .primario { color: #111; }
 .link { background: none; border: 0; color: var(--marca); text-decoration: underline; padding: 0 4px; }
 .erro { color: var(--critico); min-height: 1.2em; }
 .nota, .sub { color: var(--texto-2); font-size: 12px; }
@@ -119,3 +128,10 @@ form.lancamento .msg { font-size: 12px; }
 .senha-temp { border: 1px solid var(--marca); border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
 .senha-temp code { font: 600 18px/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em;
   user-select: all; padding: 2px 6px; background: var(--fundo); border-radius: 4px; }
+.dialogo-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.dialogo { width: min(560px, 100%); display: grid; gap: 10px; }
+.dialogo-botoes { display: flex; gap: 8px; justify-content: flex-end; }
+textarea.csv { width: 100%; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+.info-teste { border: 1px dashed var(--alerta); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.info-teste p { margin: 4px 0; }
+.info-teste code { font: 600 14px ui-monospace, Menlo, Consolas, monospace; user-select: all; }
