@@ -90,6 +90,7 @@ Regras de repasse e impostos ficam em `config/regras.json` (seção 5).
 
 | Perfil | Quem | Vê | Lança |
 |---|---|---|---|
+| `administrador` | Gabriel (ou quem ele indicar) | Tudo | Tudo, mais criar usuários, mudar perfil, redefinir senha, desbloquear e desativar |
 | `diretoria` | Gabriel, Dr. Silvano, Dr. Mihael | Tudo, inclusive repasse por médico e auditoria | Tudo |
 | `financeiro` | Bruna | Faturamento, repasse, impostos, recebimentos, lentes, LIO | Recebimentos, conciliação |
 | `faturamento` | Faturista | Produção e faturamento por convênio, glosas. **Não vê repasse.** | — |
@@ -116,7 +117,7 @@ Permissões checadas **no servidor** (não basta esconder botão). Etapa futura:
 |---|---|
 | Minimização / anonimização na origem | O conector recebe o registro do Clinic e só repassa campos de uma **lista permitida**. Data de nascimento vira faixa etária (0–11, 12–17, 18–39, 40–59, 60+), e o restante é descartado antes de gravar. O teste `tests/test_anonimizacao.py` garante que nenhum campo identificador passe. |
 | Agregados pequenos | Quando um grupo tem menos de 5 pacientes, o painel mostra "<5" no perfil demográfico, para evitar reidentificação. |
-| Login e perfil | Usuário individual (nada de senha compartilhada). Senha guardada com *scrypt*. Sessão expira em 8 h. Bloqueio após 5 tentativas erradas. |
+| Login e perfil | Usuário individual (nada de senha compartilhada), criado pelo administrador. Senha temporária gerada pelo sistema, com troca obrigatória no 1º acesso e após redefinição. Mínimo de 10 caracteres, com letras e números. Senha guardada com *scrypt*. Sessão expira em 8 h. Bloqueio de 15 min após 5 tentativas erradas. Mudar perfil ou desativar encerra a sessão na hora. |
 | Registro de acessos | Todo login, consulta a relatório, exportação e lançamento é gravado em `auditoria` (quem, quando, o quê, IP). Só a diretoria consulta. |
 | Criptografia | Em trânsito: HTTPS obrigatório (proxy reverso com certificado, ex.: Caddy). Em repouso: disco do servidor criptografado (BitLocker/LUKS) e backups criptografados. Dados bancários de médicos, se entrarem, ficam cifrados campo a campo e visíveis só para diretoria e financeiro. |
 | Repasse e conta de médico são dados pessoais | Só `diretoria` e `financeiro` veem repasse por médico. A faturista vê produção por convênio, sem repasse. |

@@ -130,7 +130,8 @@ CREATE TABLE IF NOT EXISTS lio_itens (
 CREATE TABLE IF NOT EXISTS usuarios (
     login TEXT PRIMARY KEY, nome TEXT NOT NULL, perfil TEXT NOT NULL,
     senha_hash TEXT NOT NULL, ativo INTEGER NOT NULL DEFAULT 1,
-    tentativas_falhas INTEGER NOT NULL DEFAULT 0, bloqueado_ate TEXT
+    tentativas_falhas INTEGER NOT NULL DEFAULT 0, bloqueado_ate TEXT,
+    trocar_senha INTEGER NOT NULL DEFAULT 0      -- 1 = precisa trocar a senha no próximo acesso
 );
 CREATE TABLE IF NOT EXISTS sessoes (
     token_hash TEXT PRIMARY KEY, login TEXT NOT NULL REFERENCES usuarios(login),
@@ -159,4 +160,8 @@ def conectar(caminho=None):
 
 def criar_schema(con):
     con.executescript(SCHEMA)
+    # migração de bases criadas antes da coluna trocar_senha
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(usuarios)")}
+    if "trocar_senha" not in cols:
+        con.execute("ALTER TABLE usuarios ADD COLUMN trocar_senha INTEGER NOT NULL DEFAULT 0")
     con.commit()

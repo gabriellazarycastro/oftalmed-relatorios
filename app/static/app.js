@@ -223,6 +223,7 @@ const ABAS = [
   { id: "recebimentos", t: "Recebimentos", pode: (v) => v.has("recebimentos") || v.has("recebimentos_proprios"), render: renderRecebimentos },
   { id: "lentes", t: "Lentes de contato", pode: (v) => v.has("lentes"), render: renderLentes, semFiltroClinico: true },
   { id: "lio", t: "Lentes intraoculares", pode: (v) => v.has("lio"), render: renderLio, semFiltroClinico: true, semPeriodo: true },
+  { id: "usuarios", t: "Usuários", pode: (v) => v.has("usuarios"), render: renderUsuarios, semFiltroClinico: true, semPeriodo: true },
   { id: "auditoria", t: "Registro de acessos", pode: (v) => v.has("auditoria"), render: renderAuditoria, semFiltroClinico: true, semPeriodo: true },
 ];
 
@@ -581,6 +582,93 @@ async function renderAuditoria() {
     d.registros, { nome: "auditoria" }));
 }
 
+function caixaSenha(login, senha, texto) {
+  return el("div", { class: "senha-temp", role: "status" },
+    el("div", {}, el("strong", { text: texto })),
+    el("div", {}, "Login: ", el("code", { text: login }), "  Senha temporária: ", el("code", { text: senha })),
+    el("p", { class: "nota", text: "Anote e entregue pessoalmente; ela não será mostrada de novo. A pessoa terá de criar uma senha nova no primeiro acesso. Não envie por e-mail ou WhatsApp junto com o login." }));
+}
+
+async function renderUsuarios() {
+  const d = await api("/api/usuarios");
+  const aviso = el("div");
+  const acao = async (login, a, extra = {}) => {
+    try {
+      const r = await api("/api/usuarios/acao", { metodo: "POST", corpo: { login, acao: a, ...extra } });
+      if (r.senha_temporaria) {
+        const novo = await renderUsuarios();
+        novo[0].append(caixaSenha(login, r.senha_temporaria, "Senha redefinida."));
+        $("#conteudo").replaceChildren(...novo);
+      } else carregarAba();
+    } catch (e) { aviso.className = "erro"; aviso.textContent = e.message; aviso.scrollIntoView({ block: "center" }); }
+  };
+  const msg = el("span", { class: "msg" });
+  const resultado = el("div");
+  const f = el("form", { class: "lancamento", onsubmit: async (ev) => {
+    ev.preventDefault();
+    try {
+      const r = await api("/api/usuarios", { metodo: "POST", corpo: Object.fromEntries(new FormData(f)) });
+      f.reset(); msg.textContent = "";
+      const novo = await renderUsuarios();
+      novo[0].append(caixaSenha(r.login, r.senha_temporaria, "Usuário criado."));
+      $("#conteudo").replaceChildren(...novo);
+    } catch (e) { msg.className = "msg erro"; msg.textContent = e.message; }
+  } },
+    el("label", {}, "Login", el("input", { name: "login", required: true, maxlength: 30, pattern: "[a-z0-9._\\-]{3,30}",
+      title: "3 a 30 letras minúsculas, números, ponto, hífen ou sublinhado", autocomplete: "off" })),
+    el("label", {}, "Nome", el("input", { name: "nome", required: true, maxlength: 80, size: 28 })),
+    el("label", {}, "Perfil", el("select", { name: "perfil" }, d.perfis.map((p) => el("option", { value: p.id, selected: p.id === "financeiro" }, p.nome)))),
+    el("button", { class: "primario", type: "submit" }, "Criar usuário"), msg);
+  const situacao = (u) => !u.ativo ? el("span", { class: "status critico", text: "■ inativo" })
+    : u.bloqueado ? el("span", { class: "status critico", text: "▲ bloqueado" })
+    : u.trocar_senha ? el("span", { class: "status alerta", text: "● troca de senha pendente" })
+    : el("span", { class: "status bom", text: "✓ ativo" });
+  const cols = [
+    { k: "login", t: "Login" }, { k: "nome", t: "Nome" },
+    { k: "perfil", t: "Perfil", csv: (u) => u.perfil, render: (u) => {
+      const sel = el("select", { "aria-label": "Perfil de " + u.login, disabled: u.login === estado.eu.login || !u.ativo,
+        onchange: () => { if (confirm(`Mudar o perfil de ${u.login}? A sessão atual dessa pessoa será encerrada.`)) acao(u.login, "perfil", { perfil: sel.value }); else sel.value = u.perfil; } },
+        d.perfis.map((p) => el("option", { value: p.id, selected: p.id === u.perfil }, p.nome)));
+      return sel; } },
+    { k: "ativo", t: "Situação", render: situacao, csv: (u) => u.ativo ? "ativo" : "inativo" },
+    { k: "ultimo_acesso", t: "Último acesso", f: (v) => v ? fmt.data(v) + " " + v.slice(11, 16) : "nunca" },
+    { k: "_a", t: "Ações", semCsv: true, render: (u) => el("span", {},
+      el("button", { class: "acao", onclick: () => confirm(`Gerar nova senha temporária para ${u.login}?`) && acao(u.login, "redefinir_senha") }, "Redefinir senha"), " ",
+      u.bloqueado ? el("button", { class: "acao", onclick: () => acao(u.login, "desbloquear") }, "Desbloquear") : "", " ",
+      u.login === estado.eu.login ? "" : u.ativo
+        ? el("button", { class: "acao", onclick: () => confirm(`Desativar ${u.login}? A pessoa perde o acesso na hora.`) && acao(u.login, "desativar") }, "Desativar")
+        : el("button", { class: "acao", onclick: () => acao(u.login, "reativar") }, "Reativar")) },
+  ];
+  return [
+    cartao("Novo usuário", "Uma conta por pessoa, nunca compartilhada. O sistema gera uma senha temporária, e a pessoa troca no primeiro acesso.", f, resultado),
+    cartao("Usuários", "Mudanças de perfil, desativações e redefinições ficam no registro de acessos.", aviso,
+      tabela(cols, d.usuarios, { nome: "usuarios" })),
+  ];
+}
+
+// ---------------- troca de senha ----------------
+function mostrarTrocaSenha(obrigatoria) {
+  $("#app").classList.add("oculto"); $("#login").classList.add("oculto");
+  $("#troca-senha").classList.remove("oculto");
+  $("#troca-motivo").textContent = obrigatoria
+    ? "Este é seu primeiro acesso (ou sua senha foi redefinida). Crie uma senha pessoal para continuar."
+    : "Escolha uma senha nova.";
+  $("#cancelar-senha").classList.toggle("oculto", obrigatoria);
+  $("#senha-erro").textContent = "";
+  $("#form-senha [name=atual]").focus();
+}
+$("#form-senha").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const d = Object.fromEntries(new FormData(ev.target));
+  if (d.nova !== d.repetir) { $("#senha-erro").textContent = "As senhas novas não conferem."; return; }
+  try {
+    await api("/api/minha-senha", { metodo: "POST", corpo: { atual: d.atual, nova: d.nova } });
+    ev.target.reset(); $("#troca-senha").classList.add("oculto"); iniciar();
+  } catch (e) { $("#senha-erro").textContent = e.message; }
+});
+$("#cancelar-senha").addEventListener("click", () => { $("#troca-senha").classList.add("oculto"); $("#app").classList.remove("oculto"); });
+$("#trocar-senha").addEventListener("click", () => mostrarTrocaSenha(false));
+
 // ---------------- início ----------------
 let FILTROS = { medicos: [], convenios: [] };
 
@@ -588,6 +676,7 @@ function mostrarLogin() { $("#app").classList.add("oculto"); $("#login").classLi
 
 async function iniciar() {
   try { estado.eu = await api("/api/eu", { semRedirecionar: true }); } catch { return mostrarLogin(); }
+  if (estado.eu.trocar_senha) return mostrarTrocaSenha(true);
   $("#login").classList.add("oculto"); $("#app").classList.remove("oculto");
   $("#usuario-nome").textContent = estado.eu.nome; $("#usuario-perfil").textContent = estado.eu.perfil_nome;
   FILTROS = await api("/api/filtros");

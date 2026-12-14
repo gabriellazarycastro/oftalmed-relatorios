@@ -21,12 +21,26 @@
   </form>
 </div>
 
+<div id="troca-senha" class="login oculto">
+  <form id="form-senha" class="cartao login-cartao">
+    <h1>Trocar senha</h1>
+    <p class="sub" id="troca-motivo">Escolha uma senha nova.</p>
+    <label>Senha atual <input name="atual" type="password" autocomplete="current-password" required></label>
+    <label>Nova senha <input name="nova" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label>Repita a nova senha <input name="repetir" type="password" autocomplete="new-password" minlength="10" required></label>
+    <p class="nota">Mínimo de 10 caracteres, com letras e números, e sem conter o login.</p>
+    <button type="submit" class="primario">Salvar nova senha</button>
+    <button type="button" id="cancelar-senha" class="link">Cancelar</button>
+    <p id="senha-erro" class="erro" role="alert"></p>
+  </form>
+</div>
+
 <div id="app" class="oculto">
   <header class="topo">
     <div class="marca">Oftalmed <span>Relatórios</span></div>
     <div class="aviso-exemplo" id="aviso-exemplo">DADOS DE EXEMPLO (fictícios)</div>
     <div class="usuario"><span id="usuario-nome"></span> · <span id="usuario-perfil"></span>
-      <button id="sair" class="link">Sair</button></div>
+      <button id="trocar-senha" class="link">Trocar senha</button> <button id="sair" class="link">Sair</button></div>
   </header>
 
   <nav id="abas" class="abas" role="tablist"></nav>

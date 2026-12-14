@@ -10,7 +10,7 @@ from . import db, regras as R, seguranca as S
 from .conectores.base import sincronizar
 from .conectores.exemplo import FonteExemplo
 
-SENHA_DEMO = "demo-oftalmed"
+SENHA_DEMO = "demo-oftalmed-2026"
 USUARIOS_DEMO = [
     ("gabriel", "Gabriel (administração)", "diretoria"),
     ("silvano", "Dr. Silvano (fundador)", "diretoria"),
@@ -151,6 +151,12 @@ def main():
     n = popular(con)
     print(f"Base criada em {db.CAMINHO_DB} com {n} registros sincronizados da fonte de exemplo.")
     print(f"Usuários de demonstração (senha '{SENHA_DEMO}'): " + ", ".join(u[0] for u in USUARIOS_DEMO))
+    senha_admin = S.garantir_administrador(con)
+    if senha_admin:
+        print("\n=== ADMINISTRADOR ===")
+        print("  login: admin")
+        print(f"  senha temporária: {senha_admin}")
+        print("  (será pedida uma nova senha no primeiro acesso; esta senha não é mostrada de novo)")
 
 
 if __name__ == "__main__":

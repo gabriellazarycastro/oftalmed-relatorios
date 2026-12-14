@@ -22,6 +22,9 @@ class TestServidor(unittest.TestCase):
         db.criar_schema(con)
         hoje = date.today()
         seed.popular(con, inicio=hoje - timedelta(days=40), fim=hoje)
+        from app import seguranca
+        cls.senha_admin = seguranca.garantir_administrador(con)
+        assert seguranca.garantir_administrador(con) is None  # não recria se já existe
         servidor._con = con
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), servidor.Handler)
         cls.url = f"http://127.0.0.1:{cls.srv.server_address[1]}"
@@ -47,7 +50,7 @@ class TestServidor(unittest.TestCase):
             return e.code, json.loads(e.read()), e.headers
 
     def entrar(self, usuario):
-        st, _, h = self.req("/api/login", {"usuario": usuario, "senha": "demo-oftalmed"})
+        st, _, h = self.req("/api/login", {"usuario": usuario, "senha": "demo-oftalmed-2026"})
         self.assertEqual(st, 200)
         return h["Set-Cookie"].split(";")[0]
 
@@ -58,7 +61,7 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(self.req("/api/login", {"usuario": "bruna", "senha": "errada"})[0], 401)
 
     def test_csrf(self):
-        self.assertEqual(self.req("/api/login", {"usuario": "bruna", "senha": "demo-oftalmed"}, csrf=False)[0], 403)
+        self.assertEqual(self.req("/api/login", {"usuario": "bruna", "senha": "demo-oftalmed-2026"}, csrf=False)[0], 403)
 
     def test_permissoes(self):
         casos = {
@@ -97,6 +100,65 @@ class TestServidor(unittest.TestCase):
         self.req("/api/relatorio/repasse", cookie=c)
         _, d, _ = self.req("/api/relatorio/auditoria", cookie=c)
         self.assertTrue(any(r["acao"] == "consultou" and r["recurso"] == "repasse" for r in d["registros"]))
+
+
+    def _admin(self):
+        """Faz login como admin; na primeira vez, troca a senha temporária."""
+        if not hasattr(type(self), "senha_admin_final"):
+            st, _, h = self.req("/api/login", {"usuario": "admin", "senha": self.senha_admin})
+            self.assertEqual(st, 200)
+            c = h["Set-Cookie"].split(";")[0]
+            # com troca pendente: só /api/eu e troca de senha funcionam
+            st, eu, _ = self.req("/api/eu", cookie=c)
+            self.assertTrue(eu["trocar_senha"])
+            self.assertEqual(self.req("/api/relatorio/geral", cookie=c)[0], 403)
+            self.assertEqual(self.req("/api/usuarios", cookie=c)[0], 403)
+            # senha fraca recusada
+            self.assertEqual(self.req("/api/minha-senha", {"atual": self.senha_admin, "nova": "curta1"}, cookie=c)[0], 400)
+            self.assertEqual(self.req("/api/minha-senha", {"atual": self.senha_admin, "nova": "semnumeroaqui"}, cookie=c)[0], 400)
+            self.assertEqual(self.req("/api/minha-senha", {"atual": "errada", "nova": "NovaSenha2026x"}, cookie=c)[0], 400)
+            self.assertEqual(self.req("/api/minha-senha", {"atual": self.senha_admin, "nova": "NovaSenha2026x"}, cookie=c)[0], 200)
+            type(self).senha_admin_final = "NovaSenha2026x"
+            self.assertEqual(self.req("/api/relatorio/geral", cookie=c)[0], 200)
+            return c
+        st, _, h = self.req("/api/login", {"usuario": "admin", "senha": self.senha_admin_final})
+        self.assertEqual(st, 200)
+        return h["Set-Cookie"].split(";")[0]
+
+    def test_administrador(self):
+        c = self._admin()
+        st, d, _ = self.req("/api/usuarios", cookie=c)
+        self.assertEqual(st, 200)
+        self.assertIn("admin", [u["login"] for u in d["usuarios"]])
+        self.assertTrue(all("senha_hash" not in u for u in d["usuarios"]))
+        # criar usuário: recebe senha temporária, que exige troca no 1º acesso
+        st, r, _ = self.req("/api/usuarios", {"login": "nova.pessoa", "nome": "Nova Pessoa", "perfil": "lentes"}, cookie=c)
+        self.assertEqual(st, 200)
+        st, _, h = self.req("/api/login", {"usuario": "nova.pessoa", "senha": r["senha_temporaria"]})
+        self.assertEqual(st, 200)
+        self.assertEqual(self.req("/api/relatorio/lentes", cookie=h["Set-Cookie"].split(";")[0])[0], 403)
+        # login duplicado e login inválido
+        self.assertEqual(self.req("/api/usuarios", {"login": "nova.pessoa", "nome": "X", "perfil": "lentes"}, cookie=c)[0], 400)
+        self.assertEqual(self.req("/api/usuarios", {"login": "A B", "nome": "X", "perfil": "lentes"}, cookie=c)[0], 400)
+        # não pode desativar a si mesmo nem rebaixar o último administrador
+        self.assertEqual(self.req("/api/usuarios/acao", {"login": "admin", "acao": "desativar"}, cookie=c)[0], 400)
+        self.assertEqual(self.req("/api/usuarios/acao", {"login": "admin", "acao": "perfil", "perfil": "lentes"}, cookie=c)[0], 400)
+        # desativar encerra o acesso
+        self.assertEqual(self.req("/api/usuarios/acao", {"login": "nova.pessoa", "acao": "desativar"}, cookie=c)[0], 200)
+        self.assertEqual(self.req("/api/login", {"usuario": "nova.pessoa", "senha": r["senha_temporaria"]})[0], 401)
+        # redefinir senha devolve nova senha temporária
+        self.assertEqual(self.req("/api/usuarios/acao", {"login": "nova.pessoa", "acao": "reativar"}, cookie=c)[0], 200)
+        st, r2, _ = self.req("/api/usuarios/acao", {"login": "nova.pessoa", "acao": "redefinir_senha"}, cookie=c)
+        self.assertEqual(st, 200)
+        self.assertEqual(self.req("/api/login", {"usuario": "nova.pessoa", "senha": r2["senha_temporaria"]})[0], 200)
+
+    def test_so_administrador_gerencia_usuarios(self):
+        for u in ("gabriel", "bruna", "lentes"):
+            c = self.entrar(u)
+            with self.subTest(usuario=u):
+                self.assertEqual(self.req("/api/usuarios", cookie=c)[0], 403)
+                self.assertEqual(self.req("/api/usuarios", {"login": "x123", "nome": "X", "perfil": "administrador"}, cookie=c)[0], 403)
+                self.assertEqual(self.req("/api/usuarios/acao", {"login": "admin", "acao": "redefinir_senha"}, cookie=c)[0], 403)
 
 
 if __name__ == "__main__":

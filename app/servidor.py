@@ -109,10 +109,12 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             raise ErroHttp(400, "JSON inválido")
 
-    def _usuario(self):
+    def _usuario(self, permitir_troca_pendente=False):
         u = S.usuario_da_sessao(_con, self._token())
         if not u:
             raise ErroHttp(401, "Faça login")
+        if u["trocar_senha"] and not permitir_troca_pendente:
+            raise ErroHttp(403, "Troque sua senha antes de continuar")
         return u
 
     def _exigir_ver(self, u, recurso):
@@ -192,10 +194,76 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True}, extra={"Set-Cookie": f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
 
     def _get_eu(self, q):
-        u = self._usuario()
+        u = self._usuario(permitir_troca_pendente=True)
         p = S.PERFIS[u["perfil"]]
-        self._json({**u, "perfil_nome": S.ROTULOS_PERFIL[u["perfil"]],
+        self._json({**u, "trocar_senha": bool(u["trocar_senha"]), "perfil_nome": S.ROTULOS_PERFIL[u["perfil"]],
                     "ver": sorted(p["ver"]), "lancar": sorted(p["lancar"])})
+
+    def _post_minha_senha(self, q):
+        u = self._usuario(permitir_troca_pendente=True)
+        b = self._corpo()
+        try:
+            S.trocar_propria_senha(_con, u["login"], str(b.get("atual", ""))[:200], str(b.get("nova", ""))[:200])
+        except ValueError as e:
+            S.auditar(_con, u["login"], "troca_senha_falhou", ip=self._ip())
+            raise ErroHttp(400, str(e))
+        S.auditar(_con, u["login"], "trocou_senha", ip=self._ip())
+        self._json({"ok": True})
+
+    # ---------- administração de usuários ----------
+    def _get_usuarios(self, q):
+        u = self._usuario(); self._exigir_ver(u, "usuarios")
+        self._json({"usuarios": S.listar_usuarios(_con),
+                    "perfis": [{"id": k, "nome": v} for k, v in S.ROTULOS_PERFIL.items()]})
+
+    def _post_usuarios(self, q):
+        u = self._usuario(); self._exigir_lancar(u, "usuarios")
+        b = self._corpo()
+        temp = S.gerar_senha_temporaria()
+        try:
+            login = S.criar_usuario(_con, str(b.get("login", ""))[:30], str(b.get("nome", ""))[:80],
+                                    b.get("perfil"), temp, trocar_senha=True, substituir=False)
+        except ValueError as e:
+            raise ErroHttp(400, str(e))
+        S.auditar(_con, u["login"], "criou_usuario", login, self._ip(), b.get("perfil"))
+        # A senha temporária é devolvida UMA vez, para o administrador entregar pessoalmente.
+        self._json({"ok": True, "login": login, "senha_temporaria": temp})
+
+    def _post_usuarios_acao(self, q):
+        u = self._usuario(); self._exigir_lancar(u, "usuarios")
+        b = self._corpo()
+        alvo = _con.execute("SELECT * FROM usuarios WHERE login=?", (str(b.get("login", "")),)).fetchone()
+        if not alvo:
+            raise ErroHttp(404, "Usuário não encontrado")
+        acao, resposta = b.get("acao"), {"ok": True}
+        ultimo_admin = alvo["perfil"] == "administrador" and alvo["ativo"] and S.administradores_ativos(_con) <= 1
+        if acao == "redefinir_senha":
+            resposta["senha_temporaria"] = S.redefinir_senha(_con, alvo["login"])
+        elif acao == "desativar":
+            if alvo["login"] == u["login"]:
+                raise ErroHttp(400, "Você não pode desativar o próprio usuário")
+            if ultimo_admin:
+                raise ErroHttp(400, "Não é possível desativar o último administrador")
+            _con.execute("UPDATE usuarios SET ativo=0 WHERE login=?", (alvo["login"],))
+            _con.execute("DELETE FROM sessoes WHERE login=?", (alvo["login"],))
+        elif acao == "reativar":
+            _con.execute("UPDATE usuarios SET ativo=1 WHERE login=?", (alvo["login"],))
+        elif acao == "desbloquear":
+            _con.execute("UPDATE usuarios SET bloqueado_ate=NULL, tentativas_falhas=0 WHERE login=?", (alvo["login"],))
+        elif acao == "perfil":
+            novo = b.get("perfil")
+            if novo not in S.PERFIS:
+                raise ErroHttp(400, "Perfil inválido")
+            if ultimo_admin and novo != "administrador":
+                raise ErroHttp(400, "Não é possível tirar o perfil do último administrador")
+            _con.execute("UPDATE usuarios SET perfil=? WHERE login=?", (novo, alvo["login"]))
+            _con.execute("DELETE FROM sessoes WHERE login=?", (alvo["login"],))  # novo perfil vale no próximo login
+        else:
+            raise ErroHttp(400, "Ação inválida")
+        _con.commit()
+        S.auditar(_con, u["login"], f"usuario_{acao}", alvo["login"], self._ip(),
+                  b.get("perfil") if acao == "perfil" else None)
+        self._json(resposta)
 
     def _get_filtros(self, q):
         self._usuario()
@@ -379,8 +447,9 @@ def main():
     host = args[args.index("--host") + 1] if "--host" in args else "127.0.0.1"
     _con = db.conectar()
     db.criar_schema(_con)
-    if not _con.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0]:
-        print("Nenhum usuário. Rode antes: python3 -m app.seed  (dados de exemplo)")
+    if senha := S.garantir_administrador(_con):
+        print("Nenhum administrador encontrado. Criado o usuário inicial:")
+        print(f"  login: admin   senha temporária: {senha}   (troca obrigatória no primeiro acesso)")
     srv = ThreadingHTTPServer((host, porta), Handler)
     print(f"Painel Oftalmed em http://{host}:{porta}  (Ctrl+C para sair)")
     try:
